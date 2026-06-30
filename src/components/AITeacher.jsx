@@ -6,11 +6,38 @@ export default function AITeacher() {
   ]);
   const [input, setInput] = useState('');
 
-  const handleSend = () => {
-    if (!input.trim()) return;
+  const [loading, setLoading] = useState(false);
+
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
     const userMsg = { role: 'user', text: input };
-    setMessages(prev => [...prev, userMsg, { role: 'ai', text: 'വളരെ നല്ല ചോദ്യം! ജാപ്പനീസിൽ "നന്ദി" പറയാൻ "ありがとう (Arigatou — അരിഗാതൊ)" എന്നാണ് ഉപയോഗിക്കുന്നത്.' }]);
+    setMessages(prev => [...prev, userMsg]);
+    const currentInput = input;
     setInput('');
+
+    const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+    if (apiKey) {
+      setLoading(true);
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `You are a native Japanese teacher explaining to a Malayalam speaker. Explain everything in clear Malayalam. Question: ${currentInput}` }] }]
+          })
+        });
+        const data = await res.json();
+        const aiReply = data.candidates?.[0]?.content?.parts?.[0]?.text || "ക്ഷമിക്കണം, മറുപടി ലഭിച്ചില്ല.";
+        setMessages(prev => [...prev, { role: 'ai', text: aiReply }]);
+      } catch (err) {
+        setMessages(prev => [...prev, { role: 'ai', text: "കണക്ഷൻ എറർ വന്നിരിക്കുന്നു." }]);
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      // Offline fallback explanation
+      setMessages(prev => [...prev, { role: 'ai', text: 'വളരെ നല്ല ചോദ്യം! ജാപ്പനീസിൽ "നന്ദി" പറയാൻ "ありがとう (Arigatou — അരിഗാതൊ)" എന്നാണ് ഉപയോഗിക്കുന്നത്.' }]);
+    }
   };
 
   return (
